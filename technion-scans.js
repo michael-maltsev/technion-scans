@@ -41,20 +41,7 @@ var globalFunctions = {};
     }
 
     $('#upload-new-scan-link').click(function () {
-        var url = 'https://script.google.com/macros/s/AKfycbwydtnNiY0Pi5_znthdlZVKy3YP9khMMdtG8nSg_ejzpOl7_S9Y/exec?action=upload_frame';
-        if (displayCourseNew) {
-            url += '&course=' + displayCourseNew;
-        }
-
-        BootstrapDialog.show({
-            title: 'שליחת סריקה חדשה',
-            message: '<iframe src="' + url + '" frameBorder="0" width="100%" height="500px"></iframe>',
-            size: BootstrapDialog.SIZE_WIDE,
-            onshow: function (dialog) {
-                dialog.getModalBody().css('padding', '0');
-            }
-        });
-
+        uploadNewScan();
         return false;
     });
 
@@ -516,22 +503,7 @@ var globalFunctions = {};
                 var courseNumber = toNewCourseNumber(data[1]);
 
                 var selectSemester = body.find('#detail-semester');
-                var semesterEndMonths = ['03', '07', '10'];
-                var done = false;
-                var monthNow = new Date().toISOString().slice(0, '2000-01'.length);
-                for (var year = 2000; !done; year++) {
-                    for (var season = 1; !done && season <= 3; season++) {
-                        var semester = year.toString() + '0' + season.toString();
-                        selectSemester.prepend($('<option>', {
-                            value: semester,
-                            text: semesterFriendlyName(semester)
-                        }));
-
-                        var semesterEnd = (year + 1) + '-' + semesterEndMonths[season - 1];
-                        done = semesterEnd > monthNow;
-                    }
-                }
-                selectSemester.prepend($('<option value="">לחצו לבחירת סמסטר...</option>')).val('');
+                fillSemesterSelect(selectSemester);
 
                 body.find('#detail-course-id').val(courseNumber);
                 body.find('#detail-grade').val(data[2]);
@@ -588,6 +560,149 @@ var globalFunctions = {};
                 }
             }]
         });
+    }
+
+    function uploadNewScan() {
+        var message = $('#upload-scan-form-container')[0].innerHTML;
+
+        BootstrapDialog.show({
+            title: 'שליחת סריקה חדשה',
+            message: $(message),
+            size: BootstrapDialog.SIZE_WIDE,
+            onshow: function (dialog) {
+                var body = dialog.getModalBody();
+
+                fillSemesterSelect(body.find('#upload-semester'));
+
+                if (displayCourseNew) {
+                    body.find('#upload-course-id').val(displayCourseNew);
+                }
+
+                body.find('#upload-file').on('change', function () {
+                    var fileName = this.files.length > 0 ? this.files[0].name : '(לא נבחר קובץ)';
+                    $(this).next('.custom-file-label').text(fileName);
+                });
+
+                body.find('#upload-comments').on('input', function () {
+                    this.setCustomValidity(isCommentLanguageAllowed(this.value) ? '' : $(this).siblings('.invalid-feedback').text().trim());
+                });
+            },
+            // Native Bootstrap closing (Escape, backdrop click) ignores the closable option.
+            onhide: function (dialog) {
+                return dialog.isClosable();
+            },
+            buttons: [{
+                label: 'שלח סריקה',
+                cssClass: 'btn-primary',
+                hotkey: 13, // Enter.
+                action: function (dialog) {
+                    var button = this;
+                    var body = dialog.getModalBody();
+
+                    var form = body.find('form').get(0);
+                    if (form.checkValidity() === false) {
+                        form.classList.add('was-validated');
+                        return;
+                    }
+                    form.classList.remove('was-validated');
+
+                    var course = body.find('#upload-course-id').val();
+                    var data = {
+                        grade: parseFloat(body.find('#upload-grade').val()),
+                        semester: body.find('#upload-semester').val(),
+                        term: body.find('#upload-term').val(),
+                        lecturer: body.find('#upload-lecturer').val().trim().replace(/\s+/g, ' '),
+                        ta: body.find('#upload-ta').val().trim().replace(/\s+/g, ' ')
+                    };
+                    var comment = body.find('#upload-comments').val().trim().replace(/\s+/g, ' ');
+                    var file = body.find('#upload-file')[0].files[0];
+
+                    var inputs = body.find('form :input').prop('disabled', true);
+                    var loader = body.find('.loading').show();
+                    dialog.setClosable(false);
+                    button.disable().text('שולח סריקה...');
+
+                    uploadScanFile(file, $.extend({ course: course, comments: comment }, data))
+                        .then(function (fileId) {
+                            var update = { scans: {}, comments: {} };
+                            update.scans[fileId] = data;
+                            update.comments[fileId] = comment ? [comment] : [];
+
+                            return firestoreDb.collection('scans').doc(toOldCourseNumber(stringToCourseNumber(course)))
+                                .set(update, { merge: true });
+                        })
+                        .then(function () {
+                            button.text('הסריקה התקבלה בהצלחה!');
+                        }, function (error) {
+                            alert('Error uploading scan: ' + error);
+                            inputs.prop('disabled', false);
+                            button.enable().text('שלח סריקה');
+                        })
+                        .then(function () {
+                            loader.hide();
+                            dialog.setClosable(true);
+                        });
+                }
+            }]
+        });
+    }
+
+    // Resolves with the Google Drive file id of the uploaded scan.
+    function uploadScanFile(file, details) {
+        return readFileAsBase64(file).then(function (fileData) {
+            var request = $.extend({ fileName: file.name, fileType: file.type, fileData: fileData }, details);
+
+            // text/plain doesn't trigger a CORS preflight, which Apps Script
+            // web apps can't respond to.
+            return $.ajax({
+                url: 'https://script.google.com/macros/s/AKfycbwydtnNiY0Pi5_znthdlZVKy3YP9khMMdtG8nSg_ejzpOl7_S9Y/exec',
+                method: 'POST',
+                contentType: 'text/plain',
+                data: JSON.stringify(request),
+                dataType: 'json'
+            }).then(function (result) {
+                if (result.status !== 'ok') {
+                    throw new Error(result.data);
+                }
+
+                return result.fileId;
+            }, function (xhr, textStatus, errorThrown) {
+                throw new Error('Request failed: ' + (errorThrown || textStatus));
+            });
+        });
+    }
+
+    function readFileAsBase64(file) {
+        var deferred = $.Deferred();
+        var reader = new FileReader();
+        reader.onload = function () {
+            var dataUrl = reader.result;
+            deferred.resolve(dataUrl.slice(dataUrl.indexOf(',') + 1));
+        };
+        reader.onerror = function () {
+            deferred.reject(reader.error);
+        };
+        reader.readAsDataURL(file);
+        return deferred.promise();
+    }
+
+    function fillSemesterSelect(selectSemester) {
+        var semesterEndMonths = ['03', '07', '10'];
+        var done = false;
+        var monthNow = new Date().toISOString().slice(0, '2000-01'.length);
+        for (var year = 2000; !done; year++) {
+            for (var season = 1; !done && season <= 3; season++) {
+                var semester = year.toString() + '0' + season.toString();
+                selectSemester.prepend($('<option>', {
+                    value: semester,
+                    text: semesterFriendlyName(semester)
+                }));
+
+                var semesterEnd = (year + 1) + '-' + semesterEndMonths[season - 1];
+                done = semesterEnd > monthNow;
+            }
+        }
+        selectSemester.prepend($('<option value="">לחצו לבחירת סמסטר...</option>')).val('');
     }
 
     function sortSemestersFunc(semester1, semester2) {

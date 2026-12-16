@@ -1,86 +1,90 @@
-/* global DriveApp, HtmlService, Utilities */
+/* global ContentService, DriveApp, HtmlService, Utilities */
 /* eslint indent: ["error", 2] */
 
 var rootFolderName = 'Technion Scans';
 
 function doGet(e) {
-  var template;
-  var output;
-  if (e.parameter.action === 'upload_frame') {
-    template = HtmlService.createTemplateFromFile('upload_scan_frame');
-    template.dataFromServerTemplate = { course: e.parameter.course };
-    output = template.evaluate().setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
-  } else {
-    var newLink = 'https://michael-maltsev.github.io/technion-scans/';
-    var getParams = '';
-    if (e.parameter.course) {
-      getParams += '&course=' + encodeURIComponent(e.parameter.course);
-    }
-    if (e.parameter.search) {
-      getParams += '&search=' + encodeURIComponent(e.parameter.search);
-    }
-    if (getParams) {
-      newLink += '?' + getParams.slice(1);
-    }
-    output = HtmlService.createHtmlOutput("<script>window.top.location.href='" + newLink + "';</script>");
+  var newLink = 'https://michael-maltsev.github.io/technion-scans/';
+  var getParams = '';
+  if (e.parameter.course) {
+    getParams += '&course=' + encodeURIComponent(e.parameter.course);
   }
-  return output;
+  if (e.parameter.search) {
+    getParams += '&search=' + encodeURIComponent(e.parameter.search);
+  }
+  if (getParams) {
+    newLink += '?' + getParams.slice(1);
+  }
+  return HtmlService.createHtmlOutput("<script>window.top.location.href='" + newLink + "';</script>");
 }
 
-function uploadFilesFrame(form) {
+// Expects a JSON body with the scan details and the file content in base64.
+function doPost(e) {
+  var result;
   try {
-    if (!/^[0-9]{1,8}$/.test(form['detail-course-id'])) {
-      return JSON.stringify({ status: 'error', data: 'Invalid input' });
-    }
-
-    var courseNumber = form['detail-course-id'];
-    if (courseNumber.length <= 6) {
-      courseNumber = ('00000' + courseNumber).slice(-6);
-    } else {
-      courseNumber = ('0000000' + courseNumber).slice(-8);
-    }
-    courseNumber = toOldCourseNumber(courseNumber);
-
-    var fileBlob = form['scan-file'];
-
-    var fileData = {
-      'course-number': courseNumber,
-      'grade': parseFloat(form['detail-grade']),
-      'semester': form['detail-semester'],
-      'term': form['detail-term'],
-      'lecturer': form['detail-lecturer'],
-      'ta': form['detail-ta'],
-      'comments': form['detail-comments'],
-      'original-name': fileBlob.getName()
-    };
-
-    var rootFolder = DriveApp.getFoldersByName(rootFolderName);
-    if (rootFolder.hasNext()) {
-      rootFolder = rootFolder.next();
-    } else {
-      rootFolder = DriveApp.createFolder(rootFolderName);
-    }
-
-    var courseFolder = rootFolder.getFoldersByName(courseNumber);
-    if (courseFolder.hasNext()) {
-      courseFolder = courseFolder.next();
-    } else {
-      courseFolder = rootFolder.createFolder(courseNumber);
-    }
-
-    renameBlobOrFile(fileBlob, makeScanName(fileData));
-    var file = courseFolder.createFile(fileBlob);
-    file.setDescription(JSON.stringify(fileData));
-    /*try {
-      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.COMMENT);
-    } catch (error) {
-      // Not supported, ignore.
-    }*/
-
-    return JSON.stringify({ status: 'ok', fileId: file.getId() });
+    result = uploadScan(JSON.parse(e.postData.contents));
   } catch (error) {
-    return JSON.stringify({ status: 'error', data: error.stack });
+    result = { status: 'error', data: error.stack };
   }
+
+  return ContentService.createTextOutput(JSON.stringify(result))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function uploadScan(scan) {
+  if (!/^[0-9]{1,8}$/.test(scan.course)) {
+    return { status: 'error', data: 'Invalid input' };
+  }
+
+  var courseNumber = scan.course;
+  if (courseNumber.length <= 6) {
+    courseNumber = ('00000' + courseNumber).slice(-6);
+  } else {
+    courseNumber = ('0000000' + courseNumber).slice(-8);
+  }
+  courseNumber = toOldCourseNumber(courseNumber);
+
+  var fileBlob = Utilities.newBlob(
+    Utilities.base64Decode(scan.fileData),
+    scan.fileType || 'application/octet-stream',
+    scan.fileName
+  );
+
+  var fileData = {
+    'course-number': courseNumber,
+    'grade': parseFloat(scan.grade),
+    'semester': scan.semester,
+    'term': scan.term,
+    'lecturer': scan.lecturer,
+    'ta': scan.ta,
+    'comments': scan.comments,
+    'original-name': fileBlob.getName()
+  };
+
+  var rootFolder = DriveApp.getFoldersByName(rootFolderName);
+  if (rootFolder.hasNext()) {
+    rootFolder = rootFolder.next();
+  } else {
+    rootFolder = DriveApp.createFolder(rootFolderName);
+  }
+
+  var courseFolder = rootFolder.getFoldersByName(courseNumber);
+  if (courseFolder.hasNext()) {
+    courseFolder = courseFolder.next();
+  } else {
+    courseFolder = rootFolder.createFolder(courseNumber);
+  }
+
+  renameBlobOrFile(fileBlob, makeScanName(fileData));
+  var file = courseFolder.createFile(fileBlob);
+  file.setDescription(JSON.stringify(fileData));
+  /*try {
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.COMMENT);
+  } catch (error) {
+    // Not supported, ignore.
+  }*/
+
+  return { status: 'ok', fileId: file.getId() };
 }
 
 function renameBlobOrFile(blobOrFile, newName) {

@@ -139,6 +139,90 @@
         </form>
     </div>
 
+    <div id="upload-scan-form-container" class="d-none">
+        <div class="loading" style="display: none;">Loading&#8230;</div>
+        <form>
+            <div class="form-row">
+                <div class="form-group col-lg-6">
+                    <label for="upload-course-id">מספר קורס</label>
+                    <input type="text" pattern="[0-9]{1,8}" class="form-control" id="upload-course-id" required>
+                    <div class="invalid-feedback">
+                        יש להכניס מספר קורס חוקי
+                    </div>
+                </div>
+                <div class="form-group col-lg-6">
+                    <label for="upload-grade">ציון</label>
+                    <input type="text" pattern="0*[1-9][0-9]{0,2}(\.\d+)?" class="form-control" id="upload-grade" required>
+                    <div class="invalid-feedback">
+                        יש להכניס ציון חוקי
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-lg-6">
+                    <label for="upload-semester">סמסטר</label>
+                    <select class="form-control" id="upload-semester" required>
+                    </select>
+                    <div class="invalid-feedback">
+                        יש לבחור סמסטר
+                    </div>
+                </div>
+                <div class="form-group col-lg-6">
+                    <label for="upload-term">מועד</label>
+                    <select class="form-control" id="upload-term" required>
+                        <option value="">לחצו לבחירת מועד...</option>
+                        <option>מועד א'</option>
+                        <option>מועד ב'</option>
+                        <option>מועד ג'</option>
+                        <option>בוחן אמצע</option>
+                    </select>
+                    <div class="invalid-feedback">
+                        יש לבחור מועד
+                    </div>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-lg-6">
+                    <label for="upload-lecturer">מרצה אחראי</label>
+                    <input type="text" class="form-control" id="upload-lecturer">
+                </div>
+                <div class="form-group col-lg-6">
+                    <label for="upload-ta">מתרגל אחראי</label>
+                    <input type="text" class="form-control" id="upload-ta">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-lg-6">
+                    <label for="upload-file">קובץ הסריקה</label>
+                    <div class="custom-file">
+                        <input type="file" class="custom-file-input" id="upload-file" required>
+                        <label class="custom-file-label" for="upload-file">בחרו את קובץ הסריקה</label>
+                        <div class="invalid-feedback">
+                            יש לבחור את קובץ הסריקה
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group col-lg-6">
+                    <label for="upload-comments">הערות <span class="text-muted">(אופציונלי)</span></label>
+                    <input type="text" class="form-control" id="upload-comments">
+                    <div class="invalid-feedback">
+                        ניתן לכתוב הערות בעברית או באנגלית בלבד.
+                        ההערות מיועדות לכל הסטודנטים, לכן נבקש לכתוב בשפה שכולם מבינים.
+                    </div>
+                </div>
+            </div>
+
+            <p class="mb-0">
+                <strong>הערה:</strong>
+                קובץ הסריקה נשלח בצורתו המקורית, כולל הפרטים המזהים שבו.
+                ניתן להסיר את הפרטים המזהים מקובץ
+                ה-PDF
+                בעזרת שירות ייעודי כגון
+                <a href="https://avepdf.com/redact-pdf" target="_blank" rel="noopener">Redact PDF</a>.
+            </p>
+        </form>
+    </div>
+
     <footer class="my-5 pt-5 text-muted text-center text-small">
         <p class="mb-0">תוכנת על ידי <a href="https://github.com/michael-maltsev" target="_blank" rel="noopener">מיכאל מלצב</a>.</p>
         <p class="mb-1"><small>אתר זה איננו קשור לטכניון - מכון טכנולוגי לישראל, ואין לראות בטכניון או מי מטעמו כאחראי לעיצובו של האתר ולתכניו.</small></p>
