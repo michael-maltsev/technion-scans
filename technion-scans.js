@@ -1,6 +1,6 @@
 'use strict';
 
-/* global BootstrapDialog, Promise, yadcf, Q, firebase */
+/* global BootstrapDialog, Promise, yadcf, Q, firebase, isCommentLanguageAllowed */
 
 var globalFunctions = {};
 
@@ -447,16 +447,6 @@ var globalFunctions = {};
         }).virtualselect('load');
     }
 
-    // Hebrew, English and Greek (for scientific notation) letters only; digits,
-    // punctuation, symbols and emojis are always allowed.
-    // Not a literal: the unicode flag isn't parsed with the eslint ecmaVersion.
-    var foreignScriptRegex = new RegExp(
-        '[^\\p{Script=Hebrew}\\p{Script=Latin}\\p{Script=Greek}\\p{Script=Common}\\p{Script=Inherited}]', 'u');
-
-    function isCommentLanguageAllowed(comment) {
-        return !foreignScriptRegex.test(comment);
-    }
-
     function scanAddComment(element, scanId) {
         // https://stackoverflow.com/a/30730405
         var row = $('#scans-table').DataTable().row($(element).closest('tr'));
@@ -464,7 +454,8 @@ var globalFunctions = {};
         BootstrapDialog.show({
             title: 'הוסף הערה',
             message: '<input type="text" class="form-control" placeholder="הוסף הערה כאן...">'
-                + '<div class="invalid-feedback">ניתן לכתוב הערות בעברית או באנגלית בלבד</div>',
+                + '<div class="invalid-feedback">ניתן לכתוב הערות בעברית או באנגלית בלבד. '
+                + 'ההערות מיועדות לכל הסטודנטים, לכן נבקש לכתוב בשפה שכולם מבינים.</div>',
             onshown: function (dialog) {
                 dialog.getModalBody().find('input[type="text"]').focus();
             },
