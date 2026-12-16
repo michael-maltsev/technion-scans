@@ -96,6 +96,20 @@ table.table-bordered.dataTable td:last-child {
     float: left;
 }
 
+/* Upload scan dialog - default font size and a container-like centered form */
+.upload-scan-dialog .bootstrap-dialog-message {
+    font-size: 1rem;
+}
+
+.upload-scan-dialog .modal-body {
+    padding: .5rem 15px 1rem;
+}
+
+.upload-scan-dialog form {
+    max-width: 690px;
+    margin: 0 auto;
+}
+
 /* bootstrap4-dialog - add spacing between buttons */
 .bootstrap-dialog .bootstrap-dialog-footer-buttons .btn {
     margin-right: .5rem;

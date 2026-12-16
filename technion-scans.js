@@ -569,6 +569,7 @@ var globalFunctions = {};
             title: 'שליחת סריקה חדשה',
             message: $(message),
             size: BootstrapDialog.SIZE_WIDE,
+            cssClass: 'upload-scan-dialog',
             onshow: function (dialog) {
                 var body = dialog.getModalBody();
 
@@ -586,25 +587,15 @@ var globalFunctions = {};
                 body.find('#upload-comments').on('input', function () {
                     this.setCustomValidity(isCommentLanguageAllowed(this.value) ? '' : $(this).siblings('.invalid-feedback').text().trim());
                 });
-            },
-            // Native Bootstrap closing (Escape, backdrop click) ignores the closable option.
-            onhide: function (dialog) {
-                return dialog.isClosable();
-            },
-            buttons: [{
-                label: 'שלח סריקה',
-                cssClass: 'btn-primary',
-                hotkey: 13, // Enter.
-                action: function (dialog) {
-                    var button = this;
-                    var body = dialog.getModalBody();
 
-                    var form = body.find('form').get(0);
-                    if (form.checkValidity() === false) {
-                        form.classList.add('was-validated');
+                body.find('form').on('submit', function (e) {
+                    e.preventDefault();
+
+                    if (this.checkValidity() === false) {
+                        this.classList.add('was-validated');
                         return;
                     }
-                    form.classList.remove('was-validated');
+                    this.classList.remove('was-validated');
 
                     var course = body.find('#upload-course-id').val();
                     var data = {
@@ -617,10 +608,10 @@ var globalFunctions = {};
                     var comment = body.find('#upload-comments').val().trim().replace(/\s+/g, ' ');
                     var file = body.find('#upload-file')[0].files[0];
 
-                    var inputs = body.find('form :input').prop('disabled', true);
+                    var inputs = $(this).find(':input').prop('disabled', true);
+                    var button = $(this).find('button[type="submit"]').text('שולח סריקה...');
                     var loader = body.find('.loading').show();
                     dialog.setClosable(false);
-                    button.disable().text('שולח סריקה...');
 
                     uploadScanFile(file, $.extend({ course: course, comments: comment }, data))
                         .then(function (fileId) {
@@ -636,14 +627,18 @@ var globalFunctions = {};
                         }, function (error) {
                             alert('Error uploading scan: ' + error);
                             inputs.prop('disabled', false);
-                            button.enable().text('שלח סריקה');
+                            button.text('שלח סריקה');
                         })
                         .then(function () {
                             loader.hide();
                             dialog.setClosable(true);
                         });
-                }
-            }]
+                });
+            },
+            // Native Bootstrap closing (Escape, backdrop click) ignores the closable option.
+            onhide: function (dialog) {
+                return dialog.isClosable();
+            }
         });
     }
 
